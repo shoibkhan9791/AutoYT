@@ -1,15 +1,14 @@
-import os, urllib.parse
+import os, json
+from google_auth_oauthlib.flow import InstalledAppFlow
 
-u1 = "".join(["https://", "www.", "googleapis", ".com/auth/youtube.upload"])
-u2 = "".join(["https://", "accounts.", "google", ".com/o/oauth2/v2/auth?"])
+scope = "".join(["https://", "www.", "googleapis", ".com/auth/youtube.upload"])
+creds_data = json.loads(os.environ["YT_CLIENT_JSON"])
 
-params = {
-    "client_id": os.environ["YT_CLIENT_ID"].strip(),
-    "redirect_uri": "http://localhost",
-    "response_type": "code",
-    "scope": u1,
-    "access_type": "offline",
-    "prompt": "consent"
-}
+flow = InstalledAppFlow.from_client_config(
+    creds_data,
+    scopes=[scope],
+    redirect_uri="http://localhost"
+)
+auth_url, _ = flow.authorization_url(access_type="offline", prompt="consent")
 print("\n=== COPY THIS LINK ===\n")
-print(u2 + urllib.parse.urlencode(params))
+print(auth_url)
