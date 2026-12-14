@@ -11,4 +11,5 @@ jobs:
       - run: pip install google-auth-oauthlib
       - env:
           YT_CLIENT_JSON: ${{ secrets.YT_CLIENT_JSON }}
+          YT_AUTH_URL: ${{ secrets.YT_AUTH_URL }}
         run: python get_token.py
