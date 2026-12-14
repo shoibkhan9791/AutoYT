@@ -1,14 +1,13 @@
-import os, json
+import os, json, urllib.parse
 from google_auth_oauthlib.flow import InstalledAppFlow
 
 scope = "".join(["https://", "www.", "googleapis", ".com/auth/youtube.upload"])
 creds_data = json.loads(os.environ["YT_CLIENT_JSON"])
+auth_url = os.environ["YT_AUTH_URL"].strip()
 
-flow = InstalledAppFlow.from_client_config(
-    creds_data,
-    scopes=[scope],
-    redirect_uri="http://localhost"
-)
-auth_url, _ = flow.authorization_url(access_type="offline", prompt="consent")
-print("\n=== COPY THIS LINK ===\n")
-print(auth_url)
+code = urllib.parse.parse_qs(urllib.parse.urlparse(auth_url).query)["code"][0]
+flow = InstalledAppFlow.from_client_config(creds_data, scopes=[scope], redirect_uri="http://localhost")
+flow.fetch_token(code=code)
+
+print("\n=== AAPKA REFRESH TOKEN ===\n")
+print(flow.credentials.refresh_token)
