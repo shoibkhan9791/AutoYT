@@ -1,13 +1,15 @@
 import os, urllib.parse
 
-client_id = os.environ["YT_CLIENT_ID"].strip()
+u1 = "".join(["https://", "www.", "googleapis", ".com/auth/youtube.upload"])
+u2 = "".join(["https://", "accounts.", "google", ".com/o/oauth2/v2/auth?"])
+
 params = {
-    "client_id": client_id,
+    "client_id": os.environ["YT_CLIENT_ID"].strip(),
     "redirect_uri": "http://localhost",
     "response_type": "code",
-    "scope": "https://googleapis.com",
+    "scope": u1,
     "access_type": "offline",
     "prompt": "consent"
 }
-print("\n=== IS LINK KO COPY KARKE BROWSER MEIN KHOLEN ===\n")
-print("https://google.com?" + urllib.parse.urlencode(params))
+print("\n=== COPY THIS LINK ===\n")
+print(u2 + urllib.parse.urlencode(params))
