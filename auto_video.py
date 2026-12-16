@@ -1,54 +1,65 @@
-import os, json, asyncio, textwrap
-import google.generativeai as genai
+ import os, json, asyncio, textwrap
+import numpy as np
+from PIL import Image, ImageDraw, ImageFont
+from google import genai
 import edge_tts
-from moviepy.editor import ColorClip, TextClip, CompositeVideoClip, AudioFileClip
+from moviepy.editor import ImageClip, AudioFileClip
 from google.oauth2.credentials import Credentials
 from googleapiclient.discovery import build
 from googleapiclient.http import MediaFileUpload
 
-genai.configure(api_key=os.environ["GEMINI_API_KEY"].strip())
-model = genai.GenerativeModel("gemini-1.5-flash")
+# 1. Gemini AI se Viral Hinglish Shorts Script banayen
+client = genai.Client(api_key=os.environ["GEMINI_API_KEY"].strip())
 
 prompt = """
-Ek viral YouTube Shorts (35-45 seconds) ke liye Hindi script likho.
+Ek viral YouTube Shorts (35-45 seconds) ke liye Hinglish (Hindi in English letters) script likho.
 Topic: Psychology facts, life motivation, ya dil ko chhoone wali gehri baatein.
-Sirf JSON format mein jawab do (bina kisi extra text ke):
+Sirf valid JSON format mein jawab do (bina kisi extra text ya markdown ke):
 {
-  "title": "Catchy Hindi/Hinglish Title #shorts #viral",
+  "title": "Catchy Hinglish Title #shorts #viral",
   "description": "Video description with hashtags #shorts #motivation #facts",
   "tags": ["shorts", "hindi facts", "motivation", "viral"],
-  "script": "Bolne ke liye poori Hindi script (lagbhag 70-85 shabd, aasan aur asardar bhasha mein)"
+  "script": "Bolne aur screen par dikhane ke liye Hinglish script (70-80 shabd, aasan aur asardar)"
 }
 """
-response = model.generate_content(prompt)
+
+response = None
+for model_id in ["gemini-4-hydrogen", "gemini-3.5-flash-lite", "gemini-3.8-flash"]:
+    try:
+        response = client.models.generate_content(model=model_id, contents=prompt)
+        if response and response.text:
+            break
+    except Exception:
+        continue
+
 raw_text = response.text.strip().removeprefix("```json").removesuffix("```").strip()
 data = json.loads(raw_text)
 
+# 2. Natural Indian Voiceover banayen
 async def make_voice():
     communicate = edge_tts.Communicate(data["script"], "hi-IN-MadhurNeural")
     await communicate.save("voice.mp3")
 
 asyncio.run(make_voice())
 
+# 3. 1080x1920 Vertical Shorts Video banayen
 audio = AudioFileClip("voice.mp3")
 duration = audio.duration + 0.5
 
-bg = ColorClip(size=(1080, 1920), color=(15, 20, 35), duration=duration)
-wrapped_text = "\n".join(textwrap.wrap(data["script"], width=28))
+img = Image.new("RGB", (1080, 1920), color=(15, 20, 35))
+draw = ImageDraw.Draw(img)
+try:
+    font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 54)
+except Exception:
+    font = ImageFont.load_default()
 
-txt = TextClip(
-    wrapped_text,
-    fontsize=58,
-    color="white",
-    font="DejaVu-Sans-Bold",
-    method="caption",
-    size=(950, None),
-    align="center"
-).set_position("center").set_duration(duration)
+wrapped = "\n".join(textwrap.wrap(data["script"], width=28))
+draw.multiline_text((540, 960), wrapped, fill=(255, 255, 255), font=font, anchor="mm", align="center", spacing=18)
 
-video = CompositeVideoClip([bg, txt]).set_audio(audio)
+video = ImageClip(np.array(img)).set_duration(duration).set_audio(audio)
 video.write_videofile("short.mp4", fps=24, codec="libx264", audio_codec="aac")
 
+# 4. Seedhe YouTube Channel par Upload karen
 creds_info = json.loads(os.environ["YT_CLIENT_JSON"])
 client_data = creds_info.get("web") or creds_info.get("installed")
 
@@ -72,6 +83,5 @@ request_body = {
 }
 
 media = MediaFileUpload("short.mp4", chunksize=-1, resumable=True)
-upload_req = youtube.videos().insert(part="snippet,status", body=request_body, media_body=media)
-res = upload_req.execute()
+res = youtube.videos().insert(part="snippet,status", body=request_body, media_body=media).execute()
 print("SUCCESS! Video Uploaded. Video ID:", res["id"])
