@@ -29,9 +29,8 @@ creds = Credentials(
 )
 youtube = build("youtube", "v3", credentials=creds)
 
-# Check previous Shorts for Part 1 -> Part 2 -> Part 3 series
 part_num = 1
-prev_context = "Ek nayi, sachhi lagne wali Jinnat aur purani haveli/qabristan ke raaste ki khaufnak aur emotional kahani shuru karo."
+prev_context = "Ek nayi, sachhi lagne wali Jinnat aur purani haveli ki khaufnak aur emotional kahani shuru karo."
 if not is_long:
     try:
         ch_res = youtube.channels().list(part="contentDetails", mine=True).execute()
@@ -41,11 +40,11 @@ if not is_long:
             t = item["snippet"]["title"]
             if "Part 1" in t:
                 part_num = 2
-                prev_context = f"Pichhla video '{t}' tha. Ab ussi Jinnat ki kahani ka Part 2 banao jahan raaz khulna shuru ho."
+                prev_context = f"Pichhla video '{t}' tha. Ab ussi Jinnat ki kahani ka Part 2 banao."
                 break
             elif "Part 2" in t:
                 part_num = 3
-                prev_context = f"Pichhla video '{t}' tha. Ab ussi Jinnat ki kahani ka aakhiri Part 3 banao jisme khatarnak climax ho."
+                prev_context = f"Pichhla video '{t}' tha. Ab ussi Jinnat ki kahani ka aakhiri Part 3 banao."
                 break
     except Exception:
         pass
@@ -57,38 +56,21 @@ ending_line = "आगे जो हक़ीक़त सामने आई, �
 
 if is_long:
     prompt = """
-    Ek poori, super emotional aur rooh kanpa dene wali Jinnat Horror Story likho jo bolne mein lagbhag 3 se 3.5 minute chale.
-    1. Kahani mein 16 scenes hon (har scene mein 25-30 shabd ki gahri, darawani aur emotional Hindi/Urdu kahani ho).
-    2. 'hindi_text' SHUDDH DEVANAGARI HINDI mein likho (jaise: जिन्नात, खौफनाक, वीरान, साया, चिराग़, दुआ, हक़ीक़त, रूह).
-    3. Har scene ke liye 'image_prompt' English mein likho: "next-gen hyper-realistic dark horror 3D cinema, Unreal Engine 5.4 Lumen lighting, volumetric moving fog, creepy ancient Mughal stone courtyard, flickering lantern, tall shadowy jinn in mist, 8k, no text"
-    4. Sirf valid JSON format mein jawab do:
-    {
-      "title": "रात के अंधेरे में जिन्नात की सच्ची और खौफनाक दास्तान | Hindi Horror Story #jinnat #horror",
-      "description": "Full 3.5 Minute Scary & Emotional Jinnat Horror Story in Hindi/Urdu #horrorstory #jinnat #bhoot #scary",
-      "tags": ["hindi horror story", "jinnat ki kahani", "scary stories in hindi", "islamic horror", "real ghost story"],
-      "scenes": [
-        {"hindi_text": "सीन 1 की लाइन...", "image_prompt": "next-gen hyper-realistic dark horror UE5.4 scene 1"}
-      ]
-    }
+    Ek poori, emotional aur khaufnak Jinnat Horror Story likho jo bolne mein 3 se 3.5 minute chale (16 scenes, har scene 25-30 shabd).
+    'hindi_text' SHUDDH DEVANAGARI HINDI mein likho.
+    'image_prompt' English mein likho: "next-gen hyper-realistic dark horror 3D cinema, Unreal Engine 5.4, volumetric fog, ancient stone courtyard, lantern light, shadowy jinn, 8k, no text"
+    Sirf valid JSON format mein jawab do:
+    {"title": "रात के अंधेरे में जिन्नात की सच्ची दास्तान | Hindi Horror Story #jinnat", "description": "Full 3.5 Minute Jinnat Horror Story #horror #jinnat", "tags": ["hindi horror story", "jinnat ki kahani", "scary stories"], "scenes": [{"hindi_text": "...", "image_prompt": "..."}]}
     """
 else:
     prompt = f"""
-    Ek viral, super emotional aur scary Jinnat Horror Story Shorts (35-45 seconds) likho.
-    Current Episode: Part {part_num} of 3. Context: {prev_context}
-    1. 'hindi_text' SHUDDH DEVANAGARI HINDI mein likho (jaise: जिन्नात, खौफनाक, वीरान, साया, चिराग़, दुआ, हक़ीक़त).
-    2. Kahani mein 5 chhote scenes hon (har scene 10-12 shabd ka ho), aur aakhiri scene mein yeh line zaroor ho: "{ending_line}"
-    3. Har scene ke liye 'image_prompt' English mein likho: "next-gen hyper-realistic dark horror 3D cinema, Unreal Engine 5.4 Lumen lighting, volumetric fog, creepy stone archway, flickering lantern, shadowy jinn silhouette, 8k, no text"
-    4. Title mein "(Part {part_num})" aur "#shorts" zaroor likho.
-    5. Sirf valid JSON format mein jawab do:
-    {{
-      "title": "Jinnat Ka Khaufnak Waqia (Part {part_num}) #shorts #jinnat #horror",
-      "description": "Scary Jinnat Horror Story Part {part_num} #shorts #jinnat #horror #scary",
-      "tags": ["shorts", "jinnat ki kahani", "horror story", "islamic horror", "scary stories"],
-      "scenes": [
-        {{"hindi_text": "सीन 1...", "image_prompt": "next-gen dark horror UE5.4 scene 1"}},
-        {{"hindi_text": "{ending_line}", "image_prompt": "terrifying shadowy jinn in foggy stone archway, glowing eyes, UE5.4"}}
-      ]
-    }}
+    Ek viral Jinnat Horror Story Shorts (35-45 seconds, 5 chhote scenes, har scene 10-12 shabd) likho.
+    Episode: Part {part_num} of 3. Context: {prev_context}
+    Aakhiri scene mein yeh line zaroor ho: "{ending_line}"
+    'hindi_text' SHUDDH DEVANAGARI HINDI mein likho.
+    'image_prompt' English mein likho: "next-gen hyper-realistic dark horror 3D cinema, Unreal Engine 5.4, volumetric fog, lantern light, shadowy jinn, 8k, no text"
+    Sirf valid JSON format mein jawab do:
+    {{"title": "Jinnat Ka Khaufnak Waqia (Part {part_num}) #shorts #jinnat", "description": "Jinnat Horror Story Part {part_num} #shorts #horror", "tags": ["shorts", "jinnat", "horror story"], "scenes": [{{"hindi_text": "...", "image_prompt": "..."}}]}}
     """
 
 data = None
@@ -104,16 +86,16 @@ for model_id in ["gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite"
 
 if not data:
     base_scenes = [
-        {"hindi_text": "अमावस की उस अँधेरी रात, ज़ुबैर पुराने क़ब्रिस्तान के पास वाले वीरान रास्ते से गुज़र रहा था।", "image_prompt": "next-gen dark horror Unreal Engine 5.4 young man walking with flickering lantern near misty ancient stone wall at night"},
-        {"hindi_text": "अचानक हवा थम गई और पुराने बरगद के पेड़ के पीछे से किसी के रोने की दर्दनाक आवाज़ आई।", "image_prompt": "next-gen dark horror UE5.4 huge ancient banyan tree in thick moving midnight fog, eerie moonlight"},
-        {"hindi_text": "लालटेन की रोशनी में सामने एक लंबा काला साया खड़ा था जिसके पैर उल्टे थे।", "image_prompt": "terrifying tall dark shadowy jinn silhouette moving in fog, glowing eyes, Unreal Engine 5.4 horror"},
-        {"hindi_text": "ज़ुबैर ने काँपते होंठों से दुआ पढ़नी शुरू की, तो वह साया हवा में धुआँ बनने लगा।", "image_prompt": "magical golden light rays dispersing dark smoke shadow in midnight courtyard, UE5.4 cinematic"},
-        {"hindi_text": ending_line, "image_prompt": "ancient stone archway in dark fog with glowing lantern on ground, suspenseful horror UE5.4"}
+        {"hindi_text": "अमावस की अँधेरी रात, ज़ुबैर पुराने क़ब्रिस्तान के वीरान रास्ते से गुज़र रहा था।", "image_prompt": "next-gen dark horror Unreal Engine 5.4 young man walking with lantern near misty stone wall at night"},
+        {"hindi_text": "अचानक हवा थम गई और पुराने बरगद के पीछे से दर्दनाक रोने की आवाज़ आई।", "image_prompt": "next-gen dark horror UE5.4 huge ancient tree in thick midnight fog, eerie moonlight"},
+        {"hindi_text": "लालटेन की रोशनी में सामने एक लंबा काला साया खड़ा था जिसके पैर उल्टे थे।", "image_prompt": "terrifying tall dark shadowy jinn silhouette in fog, glowing eyes, Unreal Engine 5.4"},
+        {"hindi_text": "ज़ुबैर ने काँपते होंठों से दुआ पढ़नी शुरू की, तो वह साया हवा में धुआँ बनने लगा।", "image_prompt": "golden light rays dispersing dark smoke shadow in midnight courtyard, UE5.4 cinematic"},
+        {"hindi_text": ending_line, "image_prompt": "ancient stone archway in dark fog with glowing lantern on ground, horror UE5.4"}
     ]
     data = {
         "title": "पुरानी हवेली और जिन्नात का खौफनाक राज़ | Hindi Horror Story #jinnat" if is_long else f"पुरानी हवेली का खौफनाक साया (Part {part_num}) #shorts #jinnat",
         "description": "Scary Jinnat Horror Story in Hindi #jinnat #horror",
-        "tags": ["jinnat", "horror story", "hindi horror", "scary stories"],
+        "tags": ["jinnat", "horror story", "hindi horror"],
         "scenes": (base_scenes * 3) if is_long else base_scenes
     }
 
@@ -144,7 +126,7 @@ for idx, scene in enumerate(data["scenes"]):
     audio = AudioFileClip(v_file)
     total_dur = audio.duration + 0.25
     
-    style_suffix = ", next-gen hyper-realistic dark horror 3D cinema, Unreal Engine 5.4 Lumen lighting, volumetric fog, IMAX 8k, no text, no old cartoon"
+    style_suffix = ", next-gen hyper-realistic dark horror 3D cinema, Unreal Engine 5.4, volumetric fog, 8k, no text"
     prompt_encoded = urllib.parse.quote(scene["image_prompt"] + style_suffix)
     img_url = f"{img_base_url}{prompt_encoded}?width={W}&height={H}&model=flux&nologo=true&seed={random.randint(1,99999)}"
     try:
@@ -181,3 +163,35 @@ for idx, scene in enumerate(data["scenes"]):
     if idx > 0:
         scene_video = scene_video.crossfadein(0.25)
     clips.append(scene_video)
+
+final_video = concatenate_videoclips(clips, method="compose", padding=-0.25)
+
+bgm_url = "".join(["https://", "cdn.", "pixabay", ".com/download/audio/2022/10/25/audio_946b0939c8.mp3"])
+try:
+    req = urllib.request.Request(bgm_url, headers={"User-Agent": "Mozilla/5.0"})
+    with urllib.request.urlopen(req, timeout=20) as resp, open("bgm.mp3", "wb") as out:
+        out.write(resp.read())
+    bgm = afx.audio_loop(AudioFileClip("bgm.mp3").volumex(0.20), duration=final_video.duration)
+    final_video = final_video.set_audio(CompositeAudioClip([final_video.audio, bgm]))
+except Exception:
+    pass
+
+out_file = "output.mp4"
+final_video.write_videofile(out_file, fps=24, codec="libx264", audio_codec="aac", preset="ultrafast", threads=4)
+
+res = youtube.videos().insert(
+    part="snippet,status",
+    body={
+        "snippet": {"title": data["title"][:95], "description": data["description"], "tags": data["tags"], "categoryId": "24"},
+        "status": {"privacyStatus": "public"}
+    },
+    media_body=MediaFileUpload(out_file, chunksize=-1, resumable=True)
+).execute()
+
+if is_long and os.path.exists("thumb.jpg"):
+    try:
+        youtube.thumbnails().set(videoId=res["id"], media_body=MediaFileUpload("thumb.jpg")).execute()
+    except Exception:
+        pass
+
+print(f"SUCCESS! Next-Gen ({mode.upper()}) Video Uploaded. Video ID:", res["id"])
