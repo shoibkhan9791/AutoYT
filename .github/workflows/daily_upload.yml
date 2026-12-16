@@ -1,12 +1,20 @@
-name: Daily Auto YouTube Shorts
+name: Daily Auto YouTube Horror Channel
 
 on:
   schedule:
-    - cron: '30 12 * * *'
+    - cron: '30 4 * * *'   # Roz subah 10:00 baje (IST) -> Short Video 1
+    - cron: '30 12 * * *'  # Roz shaam 6:00 baje (IST)  -> Short Video 2
+    - cron: '0 15 * * *'   # Roz raat 8:30 baje (IST)   -> 3.5 Min Long Video
+    - cron: '30 15 * * 0'  # Har Sunday raat 9:00 baje  -> 1 Hour Live Stream
   workflow_dispatch:
+    inputs:
+      video_type:
+        description: 'Kya chalana hai? (short / long / live)'
+        required: true
+        default: 'short'
 
 jobs:
-  build-and-upload:
+  run-automation:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -17,9 +25,16 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y ffmpeg fonts-dejavu fonts-noto-core
       - name: Install Python Libraries
         run: pip install google-genai edge-tts moviepy==1.0.3 pillow numpy google-api-python-client google-auth-oauthlib
-      - name: Generate and Upload Video
+      - name: Execute Task
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           YT_CLIENT_JSON: ${{ secrets.YT_CLIENT_JSON }}
           YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
-        run: python auto_video.py
+        run: |
+          if [ "${{ github.event.inputs.video_type }}" == "live" ] || [ "${{ github.event.schedule }}" == "30 15 * * 0" ]; then
+            python auto_live.py
+          elif [ "${{ github.event.inputs.video_type }}" == "long" ] || [ "${{ github.event.schedule }}" == "0 15 * * *" ]; then
+            python auto_video.py long
+          else
+            python auto_video.py short
+          fi
