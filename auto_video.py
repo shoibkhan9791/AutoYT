@@ -1,4 +1,4 @@
-import os, json, asyncio, textwrap
+import os, json, asyncio, textwrap, random
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 from google import genai
@@ -22,17 +22,33 @@ Sirf valid JSON format mein jawab do (bina kisi extra text ya markdown ke):
 }
 """
 
-response = None
-for model_id in ["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-flash-latest"]:
+data = None
+for model_id in ["gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite", "gemini-4-hydrogen"]:
     try:
         response = client.models.generate_content(model=model_id, contents=prompt)
         if response and response.text:
+            raw_text = response.text.strip().removeprefix("```json").removesuffix("```").strip()
+            data = json.loads(raw_text)
             break
-    except Exception:
-        continue
+    except Exception as e:
+        print(f"Model {model_id} skipped:", e)
 
-raw_text = response.text.strip().removeprefix("```json").removesuffix("```").strip()
-data = json.loads(raw_text)
+if not data:
+    fallbacks = [
+        {
+            "title": "Zindagi Badalne Wali 3 Kadvi Sachai #shorts #motivation",
+            "description": "Life changing psychology facts in Hindi #shorts #viral #motivation",
+            "tags": ["shorts", "motivation", "psychology facts", "hindi"],
+            "script": "Zindagi ki teen kadvi sachai jo har kisi ko samajhni chahiye. Pehli, jo log aapke samne sabse zyada meetha bolte hain, aksar wahi peeth peeche aapki burai karte hain. Doosri, jab aapka waqt bura hota hai toh aapki apni parchhai bhi saath chhod deti hai. Aur teesri, log aapki mehnat nahi balki sirf aapki kamyabi dekhte hain. Isliye khamoshi se mehnat karte raho."
+        },
+        {
+            "title": "Psychology Ke 3 Gazab Facts Jo Aapko Pata Hone Chahiye #shorts #facts",
+            "description": "Amazing human psychology facts #shorts #viral #facts",
+            "tags": ["shorts", "psychology", "facts", "hindi facts"],
+            "script": "Human psychology ke teen gazab facts jo aapko zaroor pata hone chahiye. Number ek, jo log der raat tak jagte hain unka dimaag aam logon ke muqable zyada creative hota hai. Number do, agar koi insaan chhoti chhoti baaton par gussa ho jata hai toh use pyaar aur apnapan ki sabse zyada zaroorat hoti hai. Number teen, kisi bhi aadat ko banane mein sirf ikkis din lagte hain."
+        }
+    ]
+    data = random.choice(fallbacks)
 
 async def make_voice():
     communicate = edge_tts.Communicate(data["script"], "hi-IN-MadhurNeural")
