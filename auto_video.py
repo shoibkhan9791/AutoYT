@@ -8,7 +8,6 @@ from google.oauth2.credentials import Credentials
 from googleapiclient.discovery import build
 from googleapiclient.http import MediaFileUpload
 
-# 1. Gemini AI se Viral Hinglish Shorts Script banayen
 client = genai.Client(api_key=os.environ["GEMINI_API_KEY"].strip())
 
 prompt = """
@@ -24,7 +23,7 @@ Sirf valid JSON format mein jawab do (bina kisi extra text ya markdown ke):
 """
 
 response = None
-for model_id in ["gemini-4-hydrogen", "gemini-3.5-flash-lite", "gemini-3.8-flash"]:
+for model_id in ["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-flash-latest"]:
     try:
         response = client.models.generate_content(model=model_id, contents=prompt)
         if response and response.text:
@@ -35,14 +34,12 @@ for model_id in ["gemini-4-hydrogen", "gemini-3.5-flash-lite", "gemini-3.8-flash
 raw_text = response.text.strip().removeprefix("```json").removesuffix("```").strip()
 data = json.loads(raw_text)
 
-# 2. Natural Indian Voiceover banayen
 async def make_voice():
     communicate = edge_tts.Communicate(data["script"], "hi-IN-MadhurNeural")
     await communicate.save("voice.mp3")
 
 asyncio.run(make_voice())
 
-# 3. 1080x1920 Vertical Shorts Video banayen
 audio = AudioFileClip("voice.mp3")
 duration = audio.duration + 0.5
 
@@ -59,7 +56,6 @@ draw.multiline_text((540, 960), wrapped, fill=(255, 255, 255), font=font, anchor
 video = ImageClip(np.array(img)).set_duration(duration).set_audio(audio)
 video.write_videofile("short.mp4", fps=24, codec="libx264", audio_codec="aac")
 
-# 4. Seedhe YouTube Channel par Upload karen
 creds_info = json.loads(os.environ["YT_CLIENT_JSON"])
 client_data = creds_info.get("web") or creds_info.get("installed")
 
