@@ -12,7 +12,7 @@ from googleapiclient.http import MediaFileUpload
 
 GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY")
 genai.configure(api_key=GEMINI_API_KEY)
-model = genai.GenerativeModel('gemini-1.5-flash')
+model = genai.GenerativeModel('gemini-2.5-flash'
 
 # रोज़ बदलने वाले अलग-अलग टॉपिक्स और 2D/3D स्टाइल
 TOPICS = [
@@ -45,7 +45,7 @@ async def text_to_speech(text, output_audio):
 
 def generate_image(prompt, style, filename, width, height):
     full_prompt = f"{prompt}, {style}"
-    encoded_prompt = requests.utils.quote(full_prompt)
+    encoded_prompt = requests.utils.quote(full_prompt)url = f"https://pollinations.ai{encoded_prompt}?width={width}&height={height}&nologo=true"
     url = "https://" + f"image.pollinations.ai/prompt/{encoded_prompt}?width={width}&height={height}&nologo=true"
     img_data = requests.get(url, timeout=60).content
     with open(filename, 'wb') as handler:
@@ -74,7 +74,7 @@ def build_video(scenes, style, output_filename, is_short=True):
 def upload_to_youtube(file_path, title, description, tags):
     creds = Credentials(
         token=None,
-        refresh_token=os.environ.get("YT_REFRESH_TOKEN"),
+        refresh_token=os.environ.get("YT_REFRESH_TOKEN"),token_uri="https://googleapis.com",
         token_uri="https://googleapis.com",
         client_id=os.environ.get("YT_CLIENT_ID"),
         client_secret=os.environ.get("YT_CLIENT_SECRET")
