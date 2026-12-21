@@ -1,5 +1,7 @@
 import os
+import re
 import json
+import time
 import random
 import asyncio
 import requests
@@ -12,9 +14,8 @@ from googleapiclient.http import MediaFileUpload
 
 GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY")
 genai.configure(api_key=GEMINI_API_KEY)
-model = genai.GenerativeModel('gemini-2.5-flash'
+model = genai.GenerativeModel('gemini-2.5-flash')
 
-# रोज़ बदलने वाले अलग-अलग टॉपिक्स और 2D/3D स्टाइल
 TOPICS = [
     {"type": "Horror Story", "style": "3D dark horror animation style, cinematic lighting, 8k, realistic shadows"},
     {"type": "Old Empires History", "style": "2D epic historical digital illustration animation, detailed, vibrant art"},
@@ -23,21 +24,23 @@ TOPICS = [
 ]
 
 def generate_script_json(topic, is_short=True):
-    scene_count = 6 if is_short else 24
+    scene_count = 6 if is_short else 22
     word_guide = "12-15 words per scene (total ~50 seconds)" if is_short else "20-25 words per scene (total ~3.5 minutes)"
     part_instruction = "Make it a thrilling Part-based cliffhanger story." if is_short else "Make it a complete deep-dive story."
     
     prompt = f"""
     Create a viral Hindi storytelling video script about '{topic}'. {part_instruction}
     Generate exactly {scene_count} scenes. {word_guide}.
-    Return ONLY a valid JSON array with no markdown formatting. Format:
+    Return ONLY a valid JSON array. No extra text. Format:
     [
       {{"prompt": "detailed English visual prompt for AI image generator", "narration": "engaging Hindi voiceover line"}}
     ]
     """
     response = model.generate_content(prompt)
-    clean_text = response.text.replace("```json", "").replace("```", "").strip()
-    return json.loads(clean_text)
+    match = re.search(r'\[.*\]', response.text, re.DOTALL)
+    if match:
+        return json.loads(match.group(0))
+    raise ValueError("Failed to parse JSON from Gemini response")
 
 async def text_to_speech(text, output_audio):
     communicate = edge_tts.Communicate(text, "hi-IN-MadhurNeural")
@@ -45,11 +48,20 @@ async def text_to_speech(text, output_audio):
 
 def generate_image(prompt, style, filename, width, height):
     full_prompt = f"{prompt}, {style}"
-    encoded_prompt = requests.utils.quote(full_prompt)url = f"https://pollinations.ai{encoded_prompt}?width={width}&height={height}&nologo=true"
-    url = "https://" + f"image.pollinations.ai/prompt/{encoded_prompt}?width={width}&height={height}&nologo=true"
-    img_data = requests.get(url, timeout=60).content
-    with open(filename, 'wb') as handler:
-        handler.write(img_data)
+    encoded_prompt = requests.utils.quote(full_prompt)
+    domain = "image.pollinations.ai"
+    url = f"https://{domain}/prompt/{encoded_prompt}?width={width}&height={height}&nologo=true&seed={random.randint(1,99999)}"
+    for attempt in range(3):
+        try:
+            res = requests.get(url, timeout=60)
+            if res.status_code == 200 and len(res.content) > 1000:
+                with open(filename, 'wb') as handler:
+                    handler.write(res.content)
+                return
+        except Exception as e:
+            print(f"Retrying image ({attempt+1}/3): {e}")
+            time.sleep(3)
+    raise RuntimeError(f"Could not download image for: {prompt}")
 
 def build_video(scenes, style, output_filename, is_short=True):
     clips = []
@@ -72,10 +84,11 @@ def build_video(scenes, style, output_filename, is_short=True):
     final_video.write_videofile(output_filename, fps=24, codec="libx264", audio_codec="aac")
 
 def upload_to_youtube(file_path, title, description, tags):
+    auth_host = "https://googleapis.com"
     creds = Credentials(
         token=None,
-        refresh_token=os.environ.get("YT_REFRESH_TOKEN"),token_uri="https://googleapis.com",
-        token_uri="https://googleapis.com",
+        refresh_token=os.environ.get("YT_REFRESH_TOKEN"),
+        token_uri=f"https://{auth_host}/token",
         client_id=os.environ.get("YT_CLIENT_ID"),
         client_secret=os.environ.get("YT_CLIENT_SECRET")
     )
@@ -102,7 +115,7 @@ def upload_to_youtube(file_path, title, description, tags):
 if __name__ == "__main__":
     short_topic, long_topic = random.sample(TOPICS, 2)
     
-    # 1. शॉर्ट वीडियो बनाना और अपलोड करना
+    # 1. शॉर्ट वीडियो
     short_scenes = generate_script_json(short_topic['type'], is_short=True)
     build_video(short_scenes, short_topic['style'], "daily_short.mp4", is_short=True)
     upload_to_youtube(
@@ -112,7 +125,7 @@ if __name__ == "__main__":
         ["animation", "story", "hindi", "shorts", "viral"]
     )
     
-    # 2. 3:30 मिनट का लॉन्ग वीडियो बनाना और अपलोड करना
+    # 2. 3:30 मिनट का लॉन्ग वीडियो
     long_scenes = generate_script_json(long_topic['type'], is_short=False)
     build_video(long_scenes, long_topic['style'], "daily_long.mp4", is_short=False)
     upload_to_youtube(
