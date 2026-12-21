@@ -1,1 +1,49 @@
-github/workflows/main.yml
+name: 2D_3D_Animation_Automation
+
+on:
+  schedule:
+    - cron: '30 4 * * *'
+    - cron: '30 13 * * 6,0'
+  workflow_dispatch:
+
+jobs:
+  daily-videos:
+    if: github.event.schedule == '30 4 * * *' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.10'
+      - name: Install Dependencies
+        run: |
+          pip install google-generativeai edge-tts moviepy==1.0.3 requests google-auth google-api-python-client
+      - name: Run Video Generator
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+        run: python auto_video.py
+      - name: Save Long Video for Weekend Live
+        run: |
+          git config --global user.name "AutoBot"
+          git config --global user.email "bot@github.com"
+          git add daily_long.mp4
+          git commit -m "Update video for weekend live" || true
+          git push || true
+
+  weekend-live:
+    if: github.event.schedule == '30 13 * * 6,0'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install FFmpeg
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - name: Start 2-Hour Live Stream
+        env:
+          YT_STREAM_KEY: ${{ secrets.YT_STREAM_KEY }}
+        run: bash weekend_live.sh
