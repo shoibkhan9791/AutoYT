@@ -1,4 +1,5 @@
 import os
+import json
 import random
 import asyncio
 import requests
@@ -9,59 +10,61 @@ from google.oauth2.credentials import Credentials
 from googleapiclient.discovery import build
 from googleapiclient.http import MediaFileUpload
 
-# 1. API सेटअप (GitHub Secrets से आएगा)
 GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY")
 genai.configure(api_key=GEMINI_API_KEY)
 model = genai.GenerativeModel('gemini-1.5-flash')
 
-# टॉपिक्स और स्टाइल की लिस्ट (रोज़ बदलेगी)
+# रोज़ बदलने वाले अलग-अलग टॉपिक्स और 2D/3D स्टाइल
 TOPICS = [
-    {"type": "Horror Story", "style": "3D dark horror animation style, cinematic lighting, 8k"},
-    {"type": "Old Empires History", "style": "2D epic historical digital illustration animation, detailed, vibrant"},
-    {"type": "Mystery & Suspense (Part 1)", "style": "3D Pixar-like mystery animation, dramatic shadows"},
-    {"type": "Mythological Legends", "style": "2D anime style epic fantasy art, glowing effects"}
+    {"type": "Horror Story", "style": "3D dark horror animation style, cinematic lighting, 8k, realistic shadows"},
+    {"type": "Old Empires History", "style": "2D epic historical digital illustration animation, detailed, vibrant art"},
+    {"type": "Suspense Mystery Story", "style": "3D Pixar-style dramatic mystery animation, moody lighting"},
+    {"type": "Ancient Legends & Myths", "style": "2D anime style epic fantasy illustration, glowing effects"}
 ]
 
-def generate_script(video_type, duration_desc):
+def generate_script_json(topic, is_short=True):
+    scene_count = 6 if is_short else 24
+    word_guide = "12-15 words per scene (total ~50 seconds)" if is_short else "20-25 words per scene (total ~3.5 minutes)"
+    part_instruction = "Make it a thrilling Part-based cliffhanger story." if is_short else "Make it a complete deep-dive story."
+    
     prompt = f"""
-    Write a viral, engaging Hindi storytelling script about '{video_type}'.
-    Length: {duration_desc}.
-    Rules:
-    - Start with a shocking hook in the first 3 seconds so viewers don't skip.
-    - Break the story into 5 clear scenes.
-    - For each scene, provide:
-      SCENE_PROMPT: (English description for AI image generator)
-      NARRATION: (Hindi voiceover text)
+    Create a viral Hindi storytelling video script about '{topic}'. {part_instruction}
+    Generate exactly {scene_count} scenes. {word_guide}.
+    Return ONLY a valid JSON array with no markdown formatting. Format:
+    [
+      {{"prompt": "detailed English visual prompt for AI image generator", "narration": "engaging Hindi voiceover line"}}
+    ]
     """
     response = model.generate_content(prompt)
-    return response.text
+    clean_text = response.text.replace("```json", "").replace("```", "").strip()
+    return json.loads(clean_text)
 
 async def text_to_speech(text, output_audio):
-    # दमदार हिंदी आवाज़ (Madhur या Swara)
     communicate = edge_tts.Communicate(text, "hi-IN-MadhurNeural")
     await communicate.save(output_audio)
 
-def generate_image(prompt, style, filename):
+def generate_image(prompt, style, filename, width, height):
     full_prompt = f"{prompt}, {style}"
-    # Pollinations AI (100% Free, No API Key required)
-    url = f"https://pollinations.ai{requests.utils.quote(full_prompt)}?width=1080&height=1920&nologo=true"
-    img_data = requests.get(url).content
+    encoded_prompt = requests.utils.quote(full_prompt)
+    url = "https://" + f"image.pollinations.ai/prompt/{encoded_prompt}?width={width}&height={height}&nologo=true"
+    img_data = requests.get(url, timeout=60).content
     with open(filename, 'wb') as handler:
         handler.write(img_data)
 
-def create_video(scenes, output_filename, is_short=True):
+def build_video(scenes, style, output_filename, is_short=True):
     clips = []
+    width, height = (1080, 1920) if is_short else (1920, 1080)
+    
     for i, scene in enumerate(scenes):
-        img_file = f"scene_{i}.jpg"
-        aud_file = f"scene_{i}.mp3"
+        img_file = f"temp_{i}.jpg"
+        aud_file = f"temp_{i}.mp3"
         
-        generate_image(scene['prompt'], scene['style'], img_file)
+        generate_image(scene['prompt'], style, img_file, width, height)
         asyncio.run(text_to_speech(scene['narration'], aud_file))
         
         audio_clip = AudioFileClip(aud_file)
-        # इमेज को ऑडियो की लंबाई के बराबर रखें और हल्का ज़ूम (Animation) दें
         img_clip = ImageClip(img_file).set_duration(audio_clip.duration)
-        img_clip = img_clip.resize(lambda t: 1 + 0.04 * t) # Smooth Zoom-in effect
+        img_clip = img_clip.resize(lambda t: 1 + 0.03 * t)
         img_clip = img_clip.set_audio(audio_clip)
         clips.append(img_clip)
         
@@ -80,35 +83,41 @@ def upload_to_youtube(file_path, title, description, tags):
     
     body = {
         "snippet": {
-            "title": title,
+            "title": title[:95],
             "description": description,
             "tags": tags,
-            "categoryId": "24" # Entertainment
+            "categoryId": "24"
         },
         "status": {
             "privacyStatus": "public",
-            "selfDeclaredMadeForKids": False # इससे कमेंट बॉक्स हमेशा OPEN रहेगा
+            "selfDeclaredMadeForKids": False
         }
     }
     
     media = MediaFileUpload(file_path, chunksize=-1, resumable=True)
     request = youtube.videos().insert(part="snippet,status", body=body, media_body=media)
     response = request.execute()
-    print("Uploaded Video ID:", response["id"])
+    print(f"Uploaded successfully! Video ID: {response['id']}")
 
 if __name__ == "__main__":
-    # 1. शॉर्ट वीडियो के लिए अलग टॉपिक
-    short_topic = random.choice(TOPICS)
-    print(f"Generating Short on: {short_topic['type']}")
-    # (यहाँ स्क्रिप्ट पार्सिंग का लॉजिक लगेगा - उदाहरण के लिए डमी डेटा)
-    sample_scenes = [
-        {"prompt": "A haunted ancient fort in India at midnight, foggy", "style": short_topic['style'], "narration": "राजस्थान के इस किले में रात 12 बजे के बाद जो होता है, उसे देखकर आपकी रूह कांप जाएगी।"},
-        {"prompt": "Ghostly shadow standing near an old royal throne", "style": short_topic['style'], "narration": "कहा जाता है कि आज भी यहाँ पुराने राजा की आत्मा भटकती है। पूरी कहानी अगले पार्ट में!"}
-    ]
-    create_video(sample_scenes, "daily_short.mp4", is_short=True)
+    short_topic, long_topic = random.sample(TOPICS, 2)
+    
+    # 1. शॉर्ट वीडियो बनाना और अपलोड करना
+    short_scenes = generate_script_json(short_topic['type'], is_short=True)
+    build_video(short_scenes, short_topic['style'], "daily_short.mp4", is_short=True)
     upload_to_youtube(
-        "daily_short.mp4", 
-        f"रूह कंपा देने वाली कहानी - Part 1 #shorts #{short_topic['type'].replace(' ', '')}", 
-        "कमेंट में बताएं क्या आप यहाँ जाना चाहेंगे? अगला पार्ट जल्द आएगा!", 
-        ["horror", "animation", "story", "shorts"]
+        "daily_short.mp4",
+        f"रूह कंपा देने वाला रहस्य - {short_topic['type']} #shorts #animation",
+        "कमेंट में बताएं आपको यह कहानी कैसी लगी? अगला पार्ट जल्द आएगा!",
+        ["animation", "story", "hindi", "shorts", "viral"]
+    )
+    
+    # 2. 3:30 मिनट का लॉन्ग वीडियो बनाना और अपलोड करना
+    long_scenes = generate_script_json(long_topic['type'], is_short=False)
+    build_video(long_scenes, long_topic['style'], "daily_long.mp4", is_short=False)
+    upload_to_youtube(
+        "daily_long.mp4",
+        f"{long_topic['type']} - पूरी अनसुनी कहानी | 2D & 3D Animation",
+        "पूरी वीडियो देखें और कमेंट बॉक्स में अपनी राय जरूर दें!",
+        ["animation", "history", "horror", "storytelling", "hindi"]
     )
