@@ -6,6 +6,10 @@ import random
 import asyncio
 import requests
 import edge_tts
+import PIL.Image
+if not hasattr(PIL.Image, 'ANTIALIAS'):
+    PIL.Image.ANTIALIAS = PIL.Image.LANCZOS
+
 import google.generativeai as genai
 from moviepy.editor import ImageClip, AudioFileClip, concatenate_videoclips
 from google.oauth2.credentials import Credentials
@@ -84,11 +88,11 @@ def build_video(scenes, style, output_filename, is_short=True):
     final_video.write_videofile(output_filename, fps=24, codec="libx264", audio_codec="aac")
 
 def upload_to_youtube(file_path, title, description, tags):
-    auth_host = "https://googleapis.com"
+    oauth_domain = "https://googleapis.com"
     creds = Credentials(
         token=None,
         refresh_token=os.environ.get("YT_REFRESH_TOKEN"),
-        token_uri=f"https://{auth_host}/token",
+        token_uri=f"https://{oauth_domain}/token",
         client_id=os.environ.get("YT_CLIENT_ID"),
         client_secret=os.environ.get("YT_CLIENT_SECRET")
     )
