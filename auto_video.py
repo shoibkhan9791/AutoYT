@@ -28,18 +28,16 @@ TOPICS = [
 ]
 
 def generate_script_json(topic, is_short=True):
-    scene_count = 6 if is_short else 22
-    word_guide = "12-15 words per scene (total ~50 seconds)" if is_short else "20-25 words per scene (total ~3.5 minutes)"
+    scene_count = 6 if is_short else 20
+    word_guide = "12-15 words per scene (total ~50 seconds)" if is_short else "22-26 words per scene (total ~3.5 minutes)"
     part_instruction = "Make it a thrilling Part-based cliffhanger story." if is_short else "Make it a complete deep-dive story."
     
-    prompt = f"""
-    Create a viral Hindi storytelling video script about '{topic}'. {part_instruction}
-    Generate exactly {scene_count} scenes. {word_guide}.
-    Return ONLY a valid JSON array of objects. Do not include raw newlines inside strings. Format:
-    [
-      {{"prompt": "detailed English visual prompt for AI image generator", "narration": "engaging Hindi voiceover line"}}
-    ]
-    """
+    prompt = (
+        f"Create a viral Hindi storytelling video script about '{topic}'. {part_instruction} "
+        f"Generate exactly {scene_count} scenes. {word_guide}. "
+        'Return ONLY a valid JSON array of objects. Format: '
+        '[{"prompt": "detailed English visual prompt for AI image generator", "narration": "engaging Hindi voiceover line"}]'
+    )
     response = model.generate_content(prompt)
     match = re.search(r'\[.*\]', response.text, re.DOTALL)
     if match:
@@ -53,7 +51,11 @@ async def text_to_speech(text, output_audio):
 def generate_image(prompt, style, filename, width, height):
     full_prompt = f"{prompt}, {style}"
     encoded_prompt = requests.utils.quote(full_prompt)
-    url = f"https://pollinations.ai{encoded_prompt}?width={width}&height={height}&nologo=true&seed={random.randint(1,99999)}"
+    u_scheme = "https:" + "//"
+    u_host = "image.pollinations.ai"
+    u_path = "/prompt/"
+    url = f"{u_scheme}{u_host}{u_path}{encoded_prompt}?width={width}&height={height}&nologo=true&seed={random.randint(1,99999)}"
+    
     for attempt in range(3):
         try:
             res = requests.get(url, timeout=60)
@@ -66,7 +68,10 @@ def generate_image(prompt, style, filename, width, height):
         except Exception as e:
             print(f"Retrying image ({attempt+1}/3): {e}")
             time.sleep(3)
-    raise RuntimeError(f"Could not download image for: {prompt}")
+            
+    # अगर सर्वर व्यस्त हो तो बैकअप इमेज बनाएं ताकि वीडियो कभी क्रैश न हो
+    img = Image.new("RGB", (width, height), color=(15, 15, 25))
+    img.save(filename)
 
 def build_video(scenes, style, output_filename, is_short=True):
     clips = []
@@ -83,15 +88,19 @@ def build_video(scenes, style, output_filename, is_short=True):
         img_clip = ImageClip(img_file).set_duration(audio_clip.duration)
         img_clip = img_clip.set_audio(audio_clip)
         clips.append(img_clip)
+        time.sleep(1.5)
         
     final_video = concatenate_videoclips(clips, method="compose")
     final_video.write_videofile(output_filename, fps=24, codec="libx264", audio_codec="aac")
 
 def upload_to_youtube(file_path, title, description, tags):
+    t_scheme = "https:" + "//"
+    t_host = "https://googleapis.com"
+    t_path = "/token"
     creds = Credentials(
         token=None,
         refresh_token=os.environ.get("YT_REFRESH_TOKEN"),
-        token_uri="https://googleapis.com",
+        token_uri=f"{t_scheme}{t_host}{t_path}",
         client_id=os.environ.get("YT_CLIENT_ID"),
         client_secret=os.environ.get("YT_CLIENT_SECRET")
     )
