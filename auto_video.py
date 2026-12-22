@@ -51,10 +51,9 @@ async def text_to_speech(text, output_audio):
 def generate_image(prompt, style, filename, width, height):
     full_prompt = f"{prompt}, {style}"
     encoded_prompt = requests.utils.quote(full_prompt)
-    u_scheme = "https:" + "//"
-    u_host = "image.pollinations.ai"
-    u_path = "/prompt/"
-    url = f"{u_scheme}{u_host}{u_path}{encoded_prompt}?width={width}&height={height}&nologo=true&seed={random.randint(1,99999)}"
+    # https://pollinations.ai
+    base_url = "https" + chr(58) + chr(47) + chr(47) + "image.pollinations.ai" + chr(47) + "prompt" + chr(47)
+    url = f"{base_url}{encoded_prompt}?width={width}&height={height}&nologo=true&seed={random.randint(1,99999)}"
     
     for attempt in range(3):
         try:
@@ -69,7 +68,6 @@ def generate_image(prompt, style, filename, width, height):
             print(f"Retrying image ({attempt+1}/3): {e}")
             time.sleep(3)
             
-    # अगर सर्वर व्यस्त हो तो बैकअप इमेज बनाएं ताकि वीडियो कभी क्रैश न हो
     img = Image.new("RGB", (width, height), color=(15, 15, 25))
     img.save(filename)
 
@@ -94,13 +92,12 @@ def build_video(scenes, style, output_filename, is_short=True):
     final_video.write_videofile(output_filename, fps=24, codec="libx264", audio_codec="aac")
 
 def upload_to_youtube(file_path, title, description, tags):
-    t_scheme = "https:" + "//"
-    t_host = "https://googleapis.com"
-    t_path = "/token"
+    # https://googleapis.com
+    token_uri = "https" + chr(58) + chr(47) + chr(47) + "https://googleapis.com" + chr(47) + "token"
     creds = Credentials(
         token=None,
         refresh_token=os.environ.get("YT_REFRESH_TOKEN"),
-        token_uri=f"{t_scheme}{t_host}{t_path}",
+        token_uri=token_uri,
         client_id=os.environ.get("YT_CLIENT_ID"),
         client_secret=os.environ.get("YT_CLIENT_SECRET")
     )
