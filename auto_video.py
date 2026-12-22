@@ -6,10 +6,7 @@ import random
 import asyncio
 import requests
 import edge_tts
-import PIL.Image
-if not hasattr(PIL.Image, 'ANTIALIAS'):
-    PIL.Image.ANTIALIAS = PIL.Image.LANCZOS
-
+from PIL import Image
 import google.generativeai as genai
 from moviepy.editor import ImageClip, AudioFileClip, concatenate_videoclips
 from google.oauth2.credentials import Credentials
@@ -53,14 +50,16 @@ async def text_to_speech(text, output_audio):
 def generate_image(prompt, style, filename, width, height):
     full_prompt = f"{prompt}, {style}"
     encoded_prompt = requests.utils.quote(full_prompt)
-    domain = "image.pollinations.ai"
-    url = f"https://{domain}/prompt/{encoded_prompt}?width={width}&height={height}&nologo=true&seed={random.randint(1,99999)}"
+    base = "https://" + "image.pollinations.ai/prompt/"
+    url = f"{base}{encoded_prompt}?width={width}&height={height}&nologo=true&seed={random.randint(1,99999)}"
     for attempt in range(3):
         try:
             res = requests.get(url, timeout=60)
             if res.status_code == 200 and len(res.content) > 1000:
                 with open(filename, 'wb') as handler:
                     handler.write(res.content)
+                img = Image.open(filename).convert("RGB").resize((width, height))
+                img.save(filename)
                 return
         except Exception as e:
             print(f"Retrying image ({attempt+1}/3): {e}")
@@ -80,7 +79,6 @@ def build_video(scenes, style, output_filename, is_short=True):
         
         audio_clip = AudioFileClip(aud_file)
         img_clip = ImageClip(img_file).set_duration(audio_clip.duration)
-        img_clip = img_clip.resize(lambda t: 1 + 0.03 * t)
         img_clip = img_clip.set_audio(audio_clip)
         clips.append(img_clip)
         
@@ -88,11 +86,11 @@ def build_video(scenes, style, output_filename, is_short=True):
     final_video.write_videofile(output_filename, fps=24, codec="libx264", audio_codec="aac")
 
 def upload_to_youtube(file_path, title, description, tags):
-    oauth_domain = "https://googleapis.com"
+    token_url = "https://" + "https://googleapis.com"
     creds = Credentials(
         token=None,
         refresh_token=os.environ.get("YT_REFRESH_TOKEN"),
-        token_uri=f"https://{oauth_domain}/token",
+        token_uri=token_url,
         client_id=os.environ.get("YT_CLIENT_ID"),
         client_secret=os.environ.get("YT_CLIENT_SECRET")
     )
