@@ -15,7 +15,10 @@ from googleapiclient.http import MediaFileUpload
 
 GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY")
 genai.configure(api_key=GEMINI_API_KEY)
-model = genai.GenerativeModel('gemini-3.5-flash-lite')
+model = genai.GenerativeModel(
+    'gemini-3.5-flash-lite',
+    generation_config={"response_mime_type": "application/json"}
+)
 
 TOPICS = [
     {"type": "Horror Story", "style": "3D dark horror animation style, cinematic lighting, 8k, realistic shadows"},
@@ -32,7 +35,7 @@ def generate_script_json(topic, is_short=True):
     prompt = f"""
     Create a viral Hindi storytelling video script about '{topic}'. {part_instruction}
     Generate exactly {scene_count} scenes. {word_guide}.
-    Return ONLY a valid JSON array. No extra text. Format:
+    Return ONLY a valid JSON array of objects. Do not include raw newlines inside strings. Format:
     [
       {{"prompt": "detailed English visual prompt for AI image generator", "narration": "engaging Hindi voiceover line"}}
     ]
@@ -40,7 +43,7 @@ def generate_script_json(topic, is_short=True):
     response = model.generate_content(prompt)
     match = re.search(r'\[.*\]', response.text, re.DOTALL)
     if match:
-        return json.loads(match.group(0))
+        return json.loads(match.group(0), strict=False)
     raise ValueError("Failed to parse JSON from Gemini response")
 
 async def text_to_speech(text, output_audio):
@@ -50,8 +53,7 @@ async def text_to_speech(text, output_audio):
 def generate_image(prompt, style, filename, width, height):
     full_prompt = f"{prompt}, {style}"
     encoded_prompt = requests.utils.quote(full_prompt)
-    base = "https://" + "image.pollinations.ai/prompt/"
-    url = f"{base}{encoded_prompt}?width={width}&height={height}&nologo=true&seed={random.randint(1,99999)}"
+    url = f"https://pollinations.ai{encoded_prompt}?width={width}&height={height}&nologo=true&seed={random.randint(1,99999)}"
     for attempt in range(3):
         try:
             res = requests.get(url, timeout=60)
@@ -86,11 +88,10 @@ def build_video(scenes, style, output_filename, is_short=True):
     final_video.write_videofile(output_filename, fps=24, codec="libx264", audio_codec="aac")
 
 def upload_to_youtube(file_path, title, description, tags):
-    token_url = "https://" + "https://googleapis.com"
     creds = Credentials(
         token=None,
         refresh_token=os.environ.get("YT_REFRESH_TOKEN"),
-        token_uri=token_url,
+        token_uri="https://googleapis.com",
         client_id=os.environ.get("YT_CLIENT_ID"),
         client_secret=os.environ.get("YT_CLIENT_SECRET")
     )
