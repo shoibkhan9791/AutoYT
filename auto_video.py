@@ -22,22 +22,23 @@ model = genai.GenerativeModel(
 )
 
 TOPICS = [
-    {"type": "Horror Story", "style": "3D dark horror animation style, cinematic lighting, 8k, realistic shadows"},
-    {"type": "Old Empires History", "style": "2D epic historical digital illustration animation, detailed, vibrant art"},
-    {"type": "Suspense Mystery Story", "style": "3D Pixar-style dramatic mystery animation, moody lighting"},
-    {"type": "Ancient Legends & Myths", "style": "2D anime style epic fantasy illustration, glowing effects"}
+    {"type": "Horror Story", "style": "3D dark atmospheric horror animation style, lofi moody lighting, misty shadows, 8k digital painting"},
+    {"type": "Old Empires History", "style": "2D epic historical lofi illustration animation, warm cinematic sunset lighting, detailed art"},
+    {"type": "Suspense Mystery Story", "style": "3D cinematic mystery animation, soft rain and glowing lights, peaceful yet eerie atmosphere"},
+    {"type": "Ancient Legends & Myths", "style": "2D anime lofi fantasy illustration, glowing fireflies, deep atmospheric depth"}
 ]
 
 def generate_script_json(topic, is_short=True):
-    scene_count = 6 if is_short else 20
-    word_guide = "12-15 words per scene (total ~50 seconds)" if is_short else "22-26 words per scene (total ~3.5 minutes)"
-    part_instruction = "Make it a thrilling Part-based cliffhanger story." if is_short else "Make it a complete deep-dive story."
+    # शॉर्ट ~50 सेकंड (6 सीन) | लॉन्ग 10-12 मिनट (48 सीन, हर सीन ~13-15 सेकंड)
+    scene_count = 6 if is_short else 48
+    word_guide = "12-15 words per scene" if is_short else "30-35 detailed storytelling words per scene (total 10 to 12 minutes)"
+    part_instruction = "Make it a thrilling Part-based cliffhanger story." if is_short else "Make it a deeply immersive, slow-paced, gripping complete story with rich historical or emotional details."
     
     prompt = (
         f"Create a viral Hindi storytelling video script about '{topic}'. {part_instruction} "
         f"Generate exactly {scene_count} scenes. {word_guide}. "
         'Return ONLY a valid JSON array of objects. Format: '
-        '[{"prompt": "detailed English visual prompt for AI image generator", "narration": "engaging Hindi voiceover line"}]'
+        '[{"prompt": "detailed English visual prompt for lofi aesthetic animation", "narration": "calm, deep Hindi storytelling voiceover"}]'
     )
     response = model.generate_content(prompt)
     match = re.search(r'\[.*\]', response.text, re.DOTALL)
@@ -46,14 +47,17 @@ def generate_script_json(topic, is_short=True):
     raise ValueError("Failed to parse JSON from Gemini response")
 
 async def text_to_speech(text, output_audio):
-    communicate = edge_tts.Communicate(text, "hi-IN-MadhurNeural")
+    # शांत, गहरी और साफ़ कहानी सुनाने वाली आवाज़ (थोड़ी धीमी गति के साथ)
+    communicate = edge_tts.Communicate(text, "hi-IN-MadhurNeural", rate="-8%")
     await communicate.save(output_audio)
 
 def generate_image(prompt, style, filename, width, height):
     full_prompt = f"{prompt}, {style}"
     encoded_prompt = requests.utils.quote(full_prompt)
     base_url = base64.b64decode("aHR0cHM6Ly9pbWFnZS5wb2xsaW5hdGlvbnMuYWkvcHJvbXB0Lw==").decode()
-    url = f"{base_url}{encoded_prompt}?width={width}&height={height}&nologo=true&seed={random.randint(1,99999)}"
+    # थोड़ा बड़ा रेज़ोल्यूशन ताकि बहुत ही स्लो और स्मूद ज़ूम-इन इफेक्ट दिया जा सके
+    gen_w, gen_h = int(width * 1.12), int(height * 1.12)
+    url = f"{base_url}{encoded_prompt}?width={gen_w}&height={gen_h}&nologo=true&seed={random.randint(1,99999)}"
     
     for attempt in range(3):
         try:
@@ -61,17 +65,17 @@ def generate_image(prompt, style, filename, width, height):
             if res.status_code == 200 and len(res.content) > 1000:
                 with open(filename, 'wb') as handler:
                     handler.write(res.content)
-                img = Image.open(filename).convert("RGB").resize((width, height))
+                img = Image.open(filename).convert("RGB").resize((gen_w, gen_h))
                 img.save(filename)
                 return
         except Exception as e:
             print(f"Retrying image ({attempt+1}/3): {e}")
             time.sleep(3)
             
-    img = Image.new("RGB", (width, height), color=(15, 15, 25))
+    img = Image.new("RGB", (gen_w, gen_h), color=(15, 18, 28))
     img.save(filename)
 
-def build_video(scenes, style, output_filename, is_short=True):
+def build_slow_aesthetic_video(scenes, style, output_filename, is_short=True):
     clips = []
     width, height = (1080, 1920) if is_short else (1920, 1080)
     
@@ -83,13 +87,21 @@ def build_video(scenes, style, output_filename, is_short=True):
         asyncio.run(text_to_speech(scene['narration'], aud_file))
         
         audio_clip = AudioFileClip(aud_file)
-        img_clip = ImageClip(img_file).set_duration(audio_clip.duration)
+        dur = audio_clip.duration
+        
+        # बहुत ही स्लो और स्मूद सिनेमैटिक पैन/ज़ूम मोशन (Lofi Slow Aesthetic Editing)
+        img_clip = ImageClip(img_file).set_duration(dur)
+        img_clip = img_clip.set_position(lambda t, d=dur: ('center', int(-30 * (t / max(d, 1)))))
+        img_clip = img_clip.on_color(size=(width, height), color=(10, 12, 18), pos=('center', 'center'))
+        
+        # सीन्स के बीच स्मूद फेड-इन और फेड-आउट (झटके वाले कट्स से बचाव)
+        img_clip = img_clip.crossfadein(0.8).crossfadeout(0.8)
         img_clip = img_clip.set_audio(audio_clip)
         clips.append(img_clip)
-        time.sleep(1.5)
+        time.sleep(1.0)
         
-    final_video = concatenate_videoclips(clips, method="compose")
-    final_video.write_videofile(output_filename, fps=24, codec="libx264", audio_codec="aac")
+    final_video = concatenate_videoclips(clips, method="compose", padding=-0.5)
+    final_video.write_videofile(output_filename, fps=24, codec="libx264", audio_codec="aac", threads=4)
 
 def upload_to_youtube(file_path, title, description, tags):
     token_uri = base64.b64decode("aHR0cHM6Ly9vYXV0aDIuZ29vZ2xlYXBpcy5jb20vdG9rZW4=").decode()
@@ -123,9 +135,9 @@ def upload_to_youtube(file_path, title, description, tags):
 if __name__ == "__main__":
     short_topic, long_topic = random.sample(TOPICS, 2)
     
-    # 1. शॉर्ट वीडियो
+    # 1. डेली शॉर्ट वीडियो
     short_scenes = generate_script_json(short_topic['type'], is_short=True)
-    build_video(short_scenes, short_topic['style'], "daily_short.mp4", is_short=True)
+    build_slow_aesthetic_video(short_scenes, short_topic['style'], "daily_short.mp4", is_short=True)
     upload_to_youtube(
         "daily_short.mp4",
         f"रूह कंपा देने वाला रहस्य - {short_topic['type']} #shorts #animation",
@@ -133,12 +145,12 @@ if __name__ == "__main__":
         ["animation", "story", "hindi", "shorts", "viral"]
     )
     
-    # 2. 3:30 मिनट का लॉन्ग वीडियो
+    # 2. 10-12 मिनट का स्लो एस्थेटिक लॉन्ग वीडियो
     long_scenes = generate_script_json(long_topic['type'], is_short=False)
-    build_video(long_scenes, long_topic['style'], "daily_long.mp4", is_short=False)
+    build_slow_aesthetic_video(long_scenes, long_topic['style'], "daily_long.mp4", is_short=False)
     upload_to_youtube(
         "daily_long.mp4",
-        f"{long_topic['type']} - पूरी अनसुनी कहानी | 2D & 3D Animation",
-        "पूरी वीडियो देखें और कमेंट बॉक्स में अपनी राय जरूर दें!",
-        ["animation", "history", "horror", "storytelling", "hindi"]
+        f"{long_topic['type']} - पूरी अनसुनी कहानी | Lofi 2D & 3D Animation",
+        "आराम से पूरी कहानी सुनें और कमेंट बॉक्स में अपनी राय जरूर दें!",
+        ["animation", "history", "horror", "storytelling", "hindi", "lofi"]
     )
