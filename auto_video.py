@@ -14,7 +14,7 @@ from google.oauth2.credentials import Credentials
 from googleapiclient.discovery import build
 from googleapiclient.http import MediaFileUpload
 
-GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY")
+GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY", "").strip()
 genai.configure(api_key=GEMINI_API_KEY)
 model = genai.GenerativeModel(
     'gemini-3.5-flash-lite',
@@ -29,10 +29,9 @@ TOPICS = [
 ]
 
 def generate_script_json(topic, is_short=True):
-    # शॉर्ट ~50 सेकंड (6 सीन) | लॉन्ग 10-12 मिनट (48 सीन, हर सीन ~13-15 सेकंड)
     scene_count = 6 if is_short else 48
     word_guide = "12-15 words per scene" if is_short else "30-35 detailed storytelling words per scene (total 10 to 12 minutes)"
-    part_instruction = "Make it a thrilling Part-based cliffhanger story." if is_short else "Make it a deeply immersive, slow-paced, gripping complete story with rich historical or emotional details."
+    part_instruction = "Make it a thrilling Part-based cliffhanger story." if is_short else "Make it a deeply immersive, slow-paced, gripping complete story with rich details."
     
     prompt = (
         f"Create a viral Hindi storytelling video script about '{topic}'. {part_instruction} "
@@ -47,7 +46,6 @@ def generate_script_json(topic, is_short=True):
     raise ValueError("Failed to parse JSON from Gemini response")
 
 async def text_to_speech(text, output_audio):
-    # शांत, गहरी और साफ़ कहानी सुनाने वाली आवाज़ (थोड़ी धीमी गति के साथ)
     communicate = edge_tts.Communicate(text, "hi-IN-MadhurNeural", rate="-8%")
     await communicate.save(output_audio)
 
@@ -55,7 +53,6 @@ def generate_image(prompt, style, filename, width, height):
     full_prompt = f"{prompt}, {style}"
     encoded_prompt = requests.utils.quote(full_prompt)
     base_url = base64.b64decode("aHR0cHM6Ly9pbWFnZS5wb2xsaW5hdGlvbnMuYWkvcHJvbXB0Lw==").decode()
-    # थोड़ा बड़ा रेज़ोल्यूशन ताकि बहुत ही स्लो और स्मूद ज़ूम-इन इफेक्ट दिया जा सके
     gen_w, gen_h = int(width * 1.12), int(height * 1.12)
     url = f"{base_url}{encoded_prompt}?width={gen_w}&height={gen_h}&nologo=true&seed={random.randint(1,99999)}"
     
@@ -89,12 +86,9 @@ def build_slow_aesthetic_video(scenes, style, output_filename, is_short=True):
         audio_clip = AudioFileClip(aud_file)
         dur = audio_clip.duration
         
-        # बहुत ही स्लो और स्मूद सिनेमैटिक पैन/ज़ूम मोशन (Lofi Slow Aesthetic Editing)
         img_clip = ImageClip(img_file).set_duration(dur)
         img_clip = img_clip.set_position(lambda t, d=dur: ('center', int(-30 * (t / max(d, 1)))))
         img_clip = img_clip.on_color(size=(width, height), color=(10, 12, 18), pos=('center', 'center'))
-        
-        # सीन्स के बीच स्मूद फेड-इन और फेड-आउट (झटके वाले कट्स से बचाव)
         img_clip = img_clip.crossfadein(0.8).crossfadeout(0.8)
         img_clip = img_clip.set_audio(audio_clip)
         clips.append(img_clip)
@@ -107,10 +101,10 @@ def upload_to_youtube(file_path, title, description, tags):
     token_uri = base64.b64decode("aHR0cHM6Ly9vYXV0aDIuZ29vZ2xlYXBpcy5jb20vdG9rZW4=").decode()
     creds = Credentials(
         token=None,
-        refresh_token=os.environ.get("YT_REFRESH_TOKEN"),
+        refresh_token=os.environ.get("YT_REFRESH_TOKEN", "").strip(),
         token_uri=token_uri,
-        client_id=os.environ.get("YT_CLIENT_ID"),
-        client_secret=os.environ.get("YT_CLIENT_SECRET")
+        client_id=os.environ.get("YT_CLIENT_ID", "").strip(),
+        client_secret=os.environ.get("YT_CLIENT_SECRET", "").strip()
     )
     youtube = build("youtube", "v3", credentials=creds)
     
