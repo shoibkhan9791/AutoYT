@@ -1,12 +1,21 @@
 import os
 import re
+import sys
 import json
 import time
 import base64
 import random
 import asyncio
+import subprocess
 import requests
 import edge_tts
+
+try:
+    from gtts import gTTS
+except ImportError:
+    subprocess.check_call([sys.executable, "-m", "pip", "install", "gTTS"])
+    from gtts import gTTS
+
 from PIL import Image
 import google.generativeai as genai
 from moviepy.editor import ImageClip, AudioFileClip, concatenate_videoclips
@@ -29,7 +38,7 @@ TOPICS = [
 ]
 
 def generate_script_json(topic, is_short=True):
-    scene_count = 6 if is_short else 48
+    scene_count = 6 if is_short else 45
     word_guide = "12-15 words per scene" if is_short else "30-35 detailed storytelling words per scene (total 10 to 12 minutes)"
     part_instruction = "Make it a thrilling Part-based cliffhanger story." if is_short else "Make it a deeply immersive, slow-paced, gripping complete story with rich details."
     
@@ -45,9 +54,19 @@ def generate_script_json(topic, is_short=True):
         return json.loads(match.group(0), strict=False)
     raise ValueError("Failed to parse JSON from Gemini response")
 
-async def text_to_speech(text, output_audio):
+async def _edge_tts_save(text, output_audio):
     communicate = edge_tts.Communicate(text, "hi-IN-MadhurNeural", rate="-8%")
     await communicate.save(output_audio)
+
+def text_to_speech(text, output_audio):
+    try:
+        asyncio.run(_edge_tts_save(text, output_audio))
+        if os.path.exists(output_audio) and os.path.getsize(output_audio) > 500:
+            return
+    except Exception as e:
+        print(f"EdgeTTS blocked, switching to Google TTS: {e}")
+    tts = gTTS(text=text, lang='hi', slow=False)
+    tts.save(output_audio)
 
 def generate_image(prompt, style, filename, width, height):
     full_prompt = f"{prompt}, {style}"
@@ -67,7 +86,7 @@ def generate_image(prompt, style, filename, width, height):
                 return
         except Exception as e:
             print(f"Retrying image ({attempt+1}/3): {e}")
-            time.sleep(3)
+            time.sleep(2)
             
     img = Image.new("RGB", (gen_w, gen_h), color=(15, 18, 28))
     img.save(filename)
@@ -81,7 +100,7 @@ def build_slow_aesthetic_video(scenes, style, output_filename, is_short=True):
         aud_file = f"temp_{i}.mp3"
         
         generate_image(scene['prompt'], style, img_file, width, height)
-        asyncio.run(text_to_speech(scene['narration'], aud_file))
+        text_to_speech(scene['narration'], aud_file)
         
         audio_clip = AudioFileClip(aud_file)
         dur = audio_clip.duration
@@ -92,7 +111,7 @@ def build_slow_aesthetic_video(scenes, style, output_filename, is_short=True):
         img_clip = img_clip.crossfadein(0.8).crossfadeout(0.8)
         img_clip = img_clip.set_audio(audio_clip)
         clips.append(img_clip)
-        time.sleep(1.0)
+        time.sleep(0.8)
         
     final_video = concatenate_videoclips(clips, method="compose", padding=-0.5)
     final_video.write_videofile(output_filename, fps=24, codec="libx264", audio_codec="aac", threads=4)
